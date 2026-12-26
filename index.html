@@ -1,0 +1,88 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Small Things · 2027</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f6ee;color:#263e36;font:15px system-ui;--a:#286550;--p:#e1ebdf}body[data-m="1"]{background:#f6f4fc;--a:#574492;--p:#e5def8;color:#302949}body[data-m="2"]{background:#fcf5e8;--a:#96462e;--p:#f6dac2;color:#472e27}
+main{max-width:810px;margin:auto;padding:18px 16px 60px}header,nav,.row,button.line{display:flex;align-items:center;justify-content:space-between;gap:6px}header{font:28px Georgia;letter-spacing:-1px;margin:16px 0 24px}small,label,footer{font:12px system-ui;letter-spacing:.3px}footer{text-align:center;margin-top:24px}button,input,select{color:inherit;font:inherit;background:none;border:0;border-radius:12px;padding:10px;cursor:pointer}button{min-height:44px;touch-action:manipulation}button:active{transform:scale(.97)}button:disabled{opacity:.3}nav{background:#00000009;border-radius:15px;padding:3px}nav button{flex:1;font-size:14px}nav .on{background:white;box-shadow:0 2px 5px #0001}h1,h2,strong{font:normal 30px Georgia;margin:10px 0}h2{font-size:22px;margin:22px 0 10px}strong{font-size:25px}.hero{padding:19px 16px;background:var(--a);color:white;border-radius:18px;margin:16px 0;position:relative;overflow:hidden}.hero svg{position:absolute;right:-2px;bottom:0;width:40%;height:100%}.hero input{color-scheme:dark;padding:0;font-size:14px;max-width:145px}.hero button{padding:5px;min-width:32px;font-size:22px}.date{display:flex;align-items:center;gap:3px;position:relative;width:max-content}.grid{display:grid;gap:8px}.line,.tile,article{background:#ffffffbc;border:1px solid #0001;border-radius:14px;padding:13px;text-align:left}.line{width:100%;min-height:50px}.done{background:var(--p);color:var(--a)}i{display:inline-grid;place-items:center;border:1px solid #9999;width:25px;height:25px;border-radius:50%;font:16px system-ui}.done i,.solid{background:var(--a);color:white;border-color:transparent}.tiles{grid-template-columns:1fr 1fr}.tile{min-height:92px;display:grid;align-content:space-between;gap:8px}.tile i{justify-self:end}.week{display:grid;grid-template-columns:minmax(92px,1fr) repeat(7,1fr);align-items:center;font-size:13px;text-align:center}.week button{padding:0;min-width:0}.week span{text-align:left}.week i{width:21px;height:21px;border-radius:6px}.week .done{background:none}.week .cur{background:var(--p)}article{margin:12px 0;padding:17px}progress{width:100%;accent-color:var(--a);height:12px}.months{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:14px 0}.months small{text-align:center;padding:9px 0;border:1px solid #0002;border-radius:8px;font-size:11px}.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:14px 0;text-align:center}.heat button{padding:0;background:var(--a);color:white;border-radius:8px}select{background:var(--p);max-width:100%}p{line-height:1.5} @media(min-width:620px){.grid{grid-template-columns:1fr 1fr}.tiles{grid-template-columns:repeat(5,1fr)}.week{font-size:16px}.week i{width:30px;height:30px}main{padding:32px}.hero{padding:25px}.heat button{height:57px}}
+#modes:empty{display:none}a{color:var(--a)}input[type=password]{width:100%;background:#0001;margin:6px 0;font-size:16px}summary{cursor:pointer;padding:16px 0;color:var(--a)}.hero svg{pointer-events:none}.pixels{display:grid;grid-template-columns:28px repeat(31,1fr);align-items:center;gap:2px;margin:6px 0}.pixels span{aspect-ratio:1;background:var(--a);border-radius:2px}article b{white-space:nowrap}article strong{font-size:21px}.week{grid-template-columns:96px repeat(7,minmax(0,1fr))}#msg{overflow-wrap:anywhere}</style>
+<main><nav id=modes></nav><header><span>Small Things<span style="color:#da814b">.</span></span><small>2027</small></header><div id=gate></div><div hidden id=panel><nav id=tabs></nav><section id=view></section><footer><span id=msg role=status></span> · <button onclick="syncNow()">Sync</button> · <button onclick="lock()">Lock</button><br><a href="evening.ics">Add 8pm reminder</a> · <button onclick="forget()">Reconnect</button></footer></div></main>
+<script>
+let names,goals,N;
+const date=n=>new Date(Date.UTC(2027,0,n+1)),fmt=(n,o)=>date(n).toLocaleDateString('en-GB',{...o,timeZone:'UTC'}),iso=n=>date(n).toISOString().slice(0,10),arr=(n,f)=>Array.from({length:n},(_,i)=>f(i)),each=(n,f)=>arr(n,f).join(''),today=day();
+function day(){let now=new Date();return Math.min(364,(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(2027,0,1))/86400000)}
+let d=Math.max(today,0),m=Number(localStorage.stMode||0),t=0,h=0,data,token='',busy=false,collapsed=localStorage.fold==='1';
+const endpoint='https://api.github.com/repos/olaojo15/small-things-data/contents/2027.json',enc=new TextEncoder(),dec=new TextDecoder(),rand=n=>crypto.getRandomValues(new Uint8Array(n));
+async function key(pin,salt){
+let raw=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveKey']);
+return crypto.subtle.deriveKey({name:'PBKDF2',salt:new Uint8Array(salt),iterations:600000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+function login(){
+let saved=!!localStorage.stVault;
+gate.innerHTML='<article><h2>'+(saved?'Welcome back':'Connect this device')+'</h2><form id=auth>'+(saved?'':'<p>Use a fine-grained GitHub token for <b>small-things-data</b> only, with Contents read and write. <a target=_blank rel=noopener href="https://github.com/settings/personal-access-tokens/new">Create token ↗</a></p><input required type=password id=pat placeholder="GitHub token" autocomplete=off>')+'<input id=pin required type=password inputmode=numeric pattern="[0-9]{8}" maxlength=8 placeholder="'+(saved?'':'Choose an ')+'8-digit passcode" autocomplete=off>'+(saved?'':'<input id=again required type=password inputmode=numeric placeholder="Repeat passcode" autocomplete=off>')+'<label><input type=checkbox id=remember> Keep this device unlocked (stores token on this device without passcode protection)</label><p><button class=solid>Open Small Things</button></p></form><p id=errorMsg role=alert></p>'+(saved?'<button onclick="forget()">Reconnect device</button>':'')+'</article>';
+auth.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;errorMsg.textContent='Connecting…';
+try{
+if(saved){let {salt,iv,c}=JSON.parse(localStorage.stVault);token=dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(iv)},await key(pin.value,salt),new Uint8Array(c)))}
+else{if(pin.value!==again.value)throw Error('Passcodes differ');token=pat.value.trim()}
+await connect();
+if(!saved){let salt=rand(16),iv=rand(12),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(pin.value,salt),enc.encode(token));localStorage.stVault=JSON.stringify({salt:[...salt],iv:[...iv],c:[...new Uint8Array(c)]})}
+if(remember.checked)localStorage.stOpen=token;openApp()
+}catch(err){token='';errorMsg.textContent=err.name==='OperationError'?'Check your passcode.':err.message}finally{busy=false}}
+}
+function forget(){if(running)return;if(confirm('Remove the saved connection on this device? Your records stay on GitHub.')){delete localStorage.stVault;lock()}}
+function lock(){if(running)return;delete localStorage.stOpen;location.reload()}
+function openApp(){gate.innerHTML='';panel.hidden=false;render();msg.textContent='Synced'}
+function label(s){
+ if(typeof s!=='string'||!s.trim()) throw Error('Invalid label');
+ return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+}
+async function connect(){
+ const f=await api(null,new URL('settings.json',endpoint)),cfg=JSON.parse(dec.decode(Uint8Array.from(atob(f.content),ch=>ch.charCodeAt(0))));
+ if(cfg.version!==1||!Array.isArray(cfg.habits)||!cfg.habits.length||!Array.isArray(cfg.goals))throw Error('Check private settings');
+ names=cfg.habits.map(label);N=names.length;
+ goals=cfg.goals.map(g=>{
+ if(!Number.isInteger(g.target)||g.target<1||!Number.isInteger(g.months)||g.months<1||12%g.months)throw Error('Check goal settings');
+ return {...g,label:label(g.label)}
+ });
+ await read()
+}
+async function api(body,url=endpoint){
+let r=await fetch(url,{cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},method:body?'PUT':'GET',body:body&&JSON.stringify(body)});
+if(!r.ok)throw Error(r.status===409?'Another device updated. Retry.':'GitHub '+r.status+' · Check your token and repository permissions.');return r.json()}
+async function read(commit=true){
+let file=await api(),obj=JSON.parse(atob(file.content));if(obj.version!==1||!obj.entries)throw Error('Unrecognised archive');
+let fresh=arr(365,n=>arr(N+goals.length,j=>obj.entries[iso(n)]?.[j]||0));if(commit)data=fresh;return [file.sha,obj,fresh]}
+let queue=[],running=false;
+function apply(n,j,v){data[n][j]=j<N?+(v>0):Math.max(0,data[n][j]+v)}
+function change(n,j,v){if(n<0||n>today)return;queue.push([n,j,v]);apply(n,j,v);render();syncNow()}
+async function syncNow(){
+if(running||!token||panel.hidden)return;running=true;
+try{do{msg.textContent=queue.length?'Saving…':'Checking…';let [sha,obj,fresh]=await read(false),batch=queue.splice(0);data=fresh;
+if(batch.length){for(let a of batch){apply(...a);obj.entries[iso(a[0])]=data[a[0]]}
+try{await api({sha,message:'Update tracker',content:btoa(JSON.stringify(obj))})}catch(e){throw e}}
+}while(queue.length);msg.textContent='Synced';render()}
+catch(e){msg.textContent='Sync failed · Check entries before retrying. '+e.message;queue=[];try{await read();render()}catch{panel.hidden=true;login();errorMsg.textContent='Connection lost. Last changes may be unsaved. Reconnect to check.'}}
+finally{running=false;if(queue.length&&!panel.hidden)syncNow()}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(day()!==today)location.reload();else syncNow()}})
+setInterval(()=>{if(day()!==today&&!running)location.reload()},60000)
+function list(){
+let grid=done=>'<div class="grid '+(m?'tiles':'')+'">'+each(N,j=>!!data[d][j]===done?tick(d,j,m?'tile':'line'):'')+'</div>';
+let c=data[d].slice(0,N).filter(Boolean).length;
+return grid(false)+(c?'<details '+(collapsed?'':'open')+' ontoggle="if(this.isConnected){collapsed=!this.open;localStorage.fold=+collapsed}"><summary>Completed · '+c+'</summary>'+grid(true)+'</details>':'')}
+function choose(n){d=Math.max(0,n);t=0;render()}
+function nav(a,k,v){return a.map((s,i)=>'<button class="'+(i===v?'on':'')+'" onclick="'+k+'='+i+';render()">'+s+'</button>').join('')}
+function tick(n,j,style){let y=data[n]?.[j];return '<button aria-label="'+names[j]+' '+iso(n)+'" aria-pressed="'+!!y+'" class="'+style+(y?' done':'')+'" '+(n<0||n>today?'disabled':'')+' onclick="change('+n+','+j+','+(y?-1:1)+')">'+(style?names[j]:'')+'<i>'+(y?'✓':'')+'</i></button>'}
+function render(){
+localStorage.stMode=m;document.body.dataset.m=m;modes.innerHTML=nav(['A · List','B · Tiles','C · Week'],'m',m);tabs.innerHTML=nav(['Daily','Goals','Insights'],'t',t);
+let count=data[d].slice(0,N).filter(Boolean).length,start=d-(date(d).getUTCDay()+6)%7;
+let hero='<div class=hero><svg viewBox="0 0 180 130" preserveAspectRatio="xMaxYMax meet"><circle cx="117" cy="52" r="32" fill="#ffce8a"/><path fill="#ffffff44" d="M0 130Q45 34 114 85T200 72V130"/><path fill="#ffffff55" d="M0 130Q55 112 96 84T180 74V130"/><path fill="#15221f66" d="M0 130Q63 76 128 105T200 90V130"/></svg><small>'+(today<0?'STARTS 1 JANUARY':d>=today?'TODAY':fmt(d,{weekday:'long'}).toUpperCase()+' · <button style="font:12px system-ui;min-height:0" onclick="choose(today)">Back to today</button>')+'</small><h1>'+(t?'Record a goal':count===N?'All done':count+' of '+N+' done')+'</h1><div class=date><button aria-label="Previous day" '+(!d?'disabled':'')+' onclick="d--;render()">‹</button><input aria-label="Entry date" type=date min="2027-01-01" max="'+iso(Math.max(0,today))+'" value="'+iso(d)+'" onchange="if(this.value&&this.validity.valid){d=(this.valueAsNumber-Date.UTC(2027,0,1))/86400000;render()}"><button aria-label="Next day" '+(d>=today?'disabled':'')+' onclick="d++;render()">›</button></div></div>';
+if(!t)view.innerHTML=hero+(m<2?list():'<div class=week><span>Habit</span>'+each(7,i=>'<button class="'+(start+i===d?'cur':'')+'" '+(start+i<0||start+i>today?'disabled':'')+' onclick="choose('+(start+i)+')">'+'MTWTFSS'[i]+'<br>'+date(start+i).getUTCDate()+'</button>')+each(N,j=>'<span>'+names[j]+'</span>'+each(7,i=>tick(start+i,j,'')))+'</div>');
+if(t===1)view.innerHTML=hero+goals.map(({label:s,target,months},i)=>{
+let j=i+N,period=n=>Math.floor(date(n).getUTCMonth()/months),p=period(d),a=arr(12/months,k=>data.reduce((x,r,n)=>x+(period(n)===k?r[j]:0),0)),sum=a.reduce((x,y)=>x+y,0),month=k=>new Date(Date.UTC(2027,k,1)).toLocaleString('en-GB',{month:'short',timeZone:'UTC'});
+return '<article><div class=row><strong>'+s+'</strong><b>'+(months<12?a.filter(x=>x>=target).length+' / '+a.length:sum+' / '+target)+'</b></div>'+(months<12?'<small>'+sum+' total · '+target+' per '+months+' month'+(months===1?'':'s')+'</small><div class=months>'+each(a.length,k=>'<small class="'+(a[k]>=target?'solid':'')+'" style="'+(k===p?'outline:2px solid #de9959':'')+'">'+month(k*months)+(months===1?'':'–'+month((k+1)*months-1))+'<br>'+(a[k]||'–')+'</small>')+'</div>':'<progress max='+target+' value='+sum+'></progress>')+'<div class=row><button '+(!data[d][j]?'disabled':'')+' onclick="change(d,'+j+',-1)">− Undo</button>'+data[d][j]+' on '+fmt(d,{day:'numeric',month:'short'})+'<button class=solid '+(today<0?'disabled':'')+' onclick="change(d,'+j+',1)">+ Add</button></div></article>'}).join('');
+if(t===2){
+let streak=0,best=0,total=0;data.slice(0,Math.max(0,today+1)).forEach((r,n)=>{total+=r[h];if(r[h])streak++;else if(n<today)streak=0;best=Math.max(best,streak)});
+let month=date(d).getUTCMonth(),first=d-date(d).getUTCDate()+1,last=new Date(Date.UTC(2027,month+1,0)).getUTCDate(),rate=n=>{let b=Math.max(n,0),e=Math.min(today,d);return e<b?"–":Math.round(data.slice(b,e+1).reduce((s,r)=>s+r[h],0)/(e-b+1)*100)+'%'};
+view.innerHTML='<h2>Year to date</h2><select onchange="h=+this.value;render()">'+names.map((s,j)=>'<option value='+j+(j===h?' selected':'')+'>'+s+'</option>').join('')+'</select><article class=row>'+[total+' / 365',streak,best].map((v,i)=>'<div><small>'+['Days done','Streak','Best streak'][i]+'</small><br><strong>'+v+'</strong></div>').join('')+'</article><article><div class=row><button '+(!month?'disabled':'')+' onclick="d='+ (first-1)+';render()">‹</button>'+fmt(d,{month:'long',year:'numeric'})+'<button '+(first+last>today?'disabled':'')+' onclick="d=Math.min(today,'+(first+last+30)+',new Date(Date.UTC(2027,'+(month+2)+',0)).getTime()/86400000-Date.UTC(2027,0,1)/86400000);render()">›</button></div><div class=heat>'+each(7,i=>'<small>'+'MTWTFSS'[i]+'</small>')+each((date(first).getUTCDay()+6)%7,()=>'<b></b>')+each(last,i=>'<button '+(first+i>today?'disabled':'')+' style="'+(data[first+i]?.[h]?'':'background:#eeeae2;color:#504c45')+'" onclick="choose('+(first+i)+')">'+(i+1)+'</button>')+'</div><small>Coloured days are complete. Tap a date to edit.</small></article><div class=row>Through '+fmt(d,{day:'numeric',month:'short'})+'<b>Week '+rate(start)+'</b><b>Month '+rate(first)+'</b></div>'+report(first,last)}
+}
+function report(first,last){
+let rows=data.slice(first,Math.min(first+last,today+1)),counts=rows.map(r=>r.slice(0,N).filter(Boolean).length),sum=a=>a.reduce((x,y)=>x+y,0),year=data.slice(0,Math.max(0,today+1)),days=year.map(r=>sum(r.slice(0,N)));
+return '<h2>Monthly report card</h2><article>'+fmt(first,{month:'long'})+' · '+sum(counts)+' ticks · '+counts.filter(c=>c===N).length+' perfect days<p></p>'+each(N,j=>{let c=sum(rows.map(r=>r[j]));return '<div class=row><span>'+names[j]+'</span><b>'+c+' / '+rows.length+'</b></div><progress value='+c+' max='+Math.max(1,rows.length)+'></progress>'})+'</article><h2>Personal bests</h2><article>Most habits in a day · '+Math.max(0,...days)+' / '+N+'<br>Best seven days · '+Math.max(0,...days.map((_,i)=>sum(days.slice(i,i+7))))+' / '+(7*N)+'<p></p>'+each(N,j=>{let run=0,best=0;year.forEach(r=>{run=r[j]?run+1:0;best=Math.max(best,run)});return '<div class=row><span>'+names[j]+'</span><b>'+best+' days</b></div>'})+'</article><h2>Year in pixels</h2><article><small>Darker squares mean more habits completed. Each row is a month.</small>'+each(12,k=>'<div class=pixels><small>'+fmt((Date.UTC(2027,k,1)-Date.UTC(2027,0,1))/86400000,{month:'short'})+'</small>'+each(new Date(Date.UTC(2027,k+1,0)).getUTCDate(),i=>{let n=(Date.UTC(2027,k,i+1)-Date.UTC(2027,0,1))/86400000;return '<span title="'+iso(n)+' · '+(days[n]??'–')+'" style="opacity:'+(n>today?.035:.1+.9*days[n]/N)+'"></span>'})+'</div>')+'</article>'}
+if(localStorage.stOpen){token=localStorage.stOpen;connect().then(openApp).catch(()=>{delete localStorage.stOpen;login()})}else login()
+</script></html>
